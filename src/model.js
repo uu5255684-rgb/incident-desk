@@ -25,8 +25,8 @@ export const can = {
 
 export function problems(f, user) {
   const e = {}
-  for (const k of ['incident_date', 'incident_time', 'city', 'driver_id', 'vehicle_id', 'type', 'severity']) if (!f[k]) e[k] = 'Please fill this in'
-  for (const k of ['location', 'description']) if (!f[k]?.trim()) e[k] = 'Please fill this in'
+  for (const k of ['incident_date', 'incident_time', 'city', 'type', 'severity']) if (!f[k]) e[k] = 'Please fill this in'
+  for (const k of ['driver_name', 'vehicle_no', 'location', 'description']) if (!f[k]?.trim()) e[k] = 'Please fill this in'
   if (f.incident_date > localDate()) e.incident_date = 'This date is in the future'
   for (const k of ['estimated_cost', 'actual_cost', 'recovery', 'penalty', 'injuries']) if (f[k] !== '' && f[k] != null && !(Number(f[k]) >= 0)) e[k] = 'Enter a number, 0 or more'
   if (can.judge(user) && f.status === 'Closed') {
@@ -37,6 +37,9 @@ export function problems(f, user) {
   return e
 }
 
+// EVP 3767, evp3767 and EVP-3767 become one ID
+export const tidyCode = (t) => (t || '').trim().toUpperCase().replace(/^([A-Z]+)[\s-]*(\d+)$/, '$1-$2')
+export const driverKey = (i) => i.driver_code || i.driver_name.trim().toLowerCase()
 const sum = (l, k) => l.reduce((a, i) => a + (Number(i[k]) || 0), 0)
 const count = (l, f) => { const m = new Map(); for (const i of l) { const k = f(i); if (k) m.set(k, (m.get(k) || 0) + 1) } return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(b[0])) }
 const totals = (l) => {
@@ -49,13 +52,13 @@ export function analyse(all, month, city) {
   // a month still running is compared with the same days of the month before
   const prev = live.filter((i) => i.incident_date.startsWith(pm) && (!now || i.incident_date.slice(8) <= day))
   const hours = Array.from({ length: 8 }, (_, h) => [`${pad(h * 3)}–${pad(h * 3 + 3)}`, list.filter((i) => Math.floor(+i.incident_time.slice(0, 2) / 3) === h).length])
-  const repeat = (k) => count(list, (i) => i[k]).filter((x) => x[1] > 1)
+  const repeat = (f) => count(list, f).filter((x) => x[1] > 1)
   return {
     list, now: totals(list), prev: totals(prev), prevLabel: now ? `1–${+day} ${monthName(pm, { month: 'short' })}` : monthName(pm, { month: 'long' }),
     cities: count(list, (i) => i.city), types: count(list, (i) => i.type), routes: count(list, (i) => i.route_id).slice(0, 6), hours, causes: count(list, (i) => i.root_cause || 'Not decided yet'),
-    drivers: repeat('driver_id'), vehicles: repeat('vehicle_id'),
+    drivers: repeat(driverKey), vehicles: repeat((i) => i.vehicle_no),
     trend: Array.from({ length: 12 }, (_, n) => shiftMonth(month, n - 11)).map((m) => [m, live.filter((i) => i.incident_date.startsWith(m)).length]),
     overdue: live.filter((i) => isOpen(i) && daysSince(i.incident_date) > 15).sort((a, b) => a.incident_date.localeCompare(b.incident_date)),
-    gaps: [['Actual cost still pending', list.filter((i) => i.actual_cost == null).length], ['Driver guilty not decided', list.filter((i) => i.driver_guilty === 'Pending').length], ['No route chosen', list.filter((i) => !i.route_id).length], ['Police called, no report number', list.filter((i) => i.police && !i.police_ref).length]].filter((g) => g[1]),
+    gaps: [['Damage cost still pending', list.filter((i) => i.actual_cost == null).length], ['Driver guilty not decided', list.filter((i) => i.driver_guilty === 'Pending').length], ['No driver ID', list.filter((i) => !i.driver_code).length], ['No route chosen', list.filter((i) => !i.route_id).length], ['Police called, no report number', list.filter((i) => i.police && !i.police_ref).length]].filter((g) => g[1]),
   }
 }

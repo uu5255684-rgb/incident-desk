@@ -25,10 +25,7 @@ export default function App() {
   useEffect(() => { if (!dirty) return; const f = (e) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f) }, [dirty])
   const [ask, setAsk] = useState(null)
   const go = (v, force) => { if (dirty && !force) return setAsk(v); setDirty(false); setAsk(null); setView(v); scrollTo(0, 0) }
-  const look = useMemo(() => {
-    const m = (l) => new Map((l || []).map((x) => [x.id, x])), r = m(data?.routes), d = m(data?.drivers), v = m(data?.vehicles)
-    return { route: (id) => (r.get(id) ? `${r.get(id).code} ${r.get(id).name}`.trim() : ''), driver: (id) => d.get(id)?.name || 'Not on your list', employee: (id) => d.get(id)?.employee_id || '', vehicle: (id) => v.get(id)?.number || 'Not on your list' }
-  }, [data])
+  const look = useMemo(() => { const r = new Map((data?.routes || []).map((x) => [x.id, x])); return { route: (id) => (r.get(id) ? `${r.get(id).code} ${r.get(id).name}`.trim() : '') } }, [data])
 
   if (user === undefined) return <p className="wait">Opening…</p>
   if (recover) return <NewPassword done={() => { setRecover(false); refreshUser() }} />

@@ -21,10 +21,11 @@ const as = async (who, sql) => {
   try { const r = await db.query(sql); return r.affectedRows || r.rows.length } catch (e) { return 'ERR ' + e.message } finally { await db.exec('reset role') }
 }
 const ok = async (label, who, sql, want) => { const got = await as(who, sql), pass = want === 'ERR' ? String(got).startsWith('ERR') : got === want; if (!pass) bad++; console.log(pass ? 'ok  ' : 'FAIL', label, pass ? '' : got) }
-const add = (city, d, v, extra = ['', '']) => `insert into incidents(incident_date,incident_time,city,driver_id,vehicle_id,location,type,severity,description${extra[0]}) values ('2026-12-01','10:00','${city}',${d},${v},'x','Collision','Minor','y'${extra[1]})`
+const add = (city, d, v, extra = ['', '']) => `insert into incidents(incident_date,incident_time,city,driver_name,driver_code,vehicle_no,location,type,severity,description${extra[0]}) values ('2026-12-01','10:00','${city}','Driver ${d}','evp ${d}','kt ${v}','x','Collision','Minor','y'${extra[1]})`
 await ok('supervisor adds in own city', 'sup', add('Karachi', 1, 1, [',status,driver_guilty,penalty,created_by', `,'Closed','Yes',5,'${U.admin}'`]), 1)
 const row = (await db.query('select * from incidents')).rows[0]
 await ok('server resets status, verdict and author', 'admin', `select 1 from incidents where status='Reported' and driver_guilty='Pending' and penalty is null and created_by='${U.sup}'`, 1)
+await ok('IDs are tidied', 'admin', `select 1 from incidents where driver_code='EVP-1' and vehicle_no='KT-1' and fc_code=''`, 1)
 await ok('supervisor blocked in other city', 'sup', add('Sukkur', 2, 2), 'ERR')
 await ok('viewer cannot add', 'viewer', add('Karachi', 1, 1), 'ERR')
 await ok('switched-off login sees nothing', 'off', 'select * from incidents', 0)
@@ -39,6 +40,8 @@ await ok('supervisor cannot move city', 'sup', `update incidents set city='Sukku
 await ok('cannot close half-finished', 'editor', `update incidents set status='Closed'`, 'ERR')
 await ok('future date refused', 'editor', `update incidents set incident_date='2099-01-01'`, 'ERR')
 await ok('photo path, own incident', 'sup', `insert into incident_photos(incident_id,path) values ('${row.id}','${row.id}/a.jpg')`, 1)
+await ok('supervisor cannot add recovery evidence', 'sup', `insert into incident_photos(incident_id,path,kind) values ('${row.id}','${row.id}/r.jpg','recovery')`, 'ERR')
+await ok('editor adds recovery evidence', 'editor', `insert into incident_photos(incident_id,path,kind) values ('${row.id}','${row.id}/r.jpg','recovery')`, 1)
 await ok('photo upload, own incident', 'sup', `insert into storage.objects values ('incident-photos','${row.id}/a.jpg')`, 1)
 await ok('photo upload, viewer blocked', 'viewer', `insert into storage.objects values ('incident-photos','${row.id}/b.jpg')`, 'ERR')
 await ok('photo hidden from other city', 'sup2', 'select * from storage.objects', 0)

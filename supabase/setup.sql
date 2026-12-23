@@ -51,15 +51,17 @@ create table public.incidents (
   incident_date date not null, incident_time time not null,
   city text not null references public.cities(name) on update cascade,
   route_id bigint references public.routes(id),
-  driver_id bigint not null references public.drivers(id),
-  vehicle_id bigint not null references public.vehicles(id),
+  -- typed by hand; the drivers and vehicles lists only offer suggestions
+  driver_name text not null check (length(trim(driver_name)) > 0), driver_code text not null default '',
+  fc_name text not null default '', fc_code text not null default '',
+  vehicle_no text not null check (length(trim(vehicle_no)) > 0),
   location text not null check (length(trim(location)) > 0),
   type text not null check (type in ('Collision','Scratch','Glass damage','Breakdown','Passenger incident','Other')),
   severity text not null check (severity in ('Minor','Moderate','Major','Critical')),
   injuries integer not null default 0 check (injuries >= 0),
   third_party text not null default '',
   police boolean not null default false, police_ref text not null default '',
-  description text not null check (length(trim(description)) > 0),
+  description text not null check (length(trim(description)) > 0), remarks text not null default '',
   estimated_cost numeric check (estimated_cost >= 0), actual_cost numeric check (actual_cost >= 0),
   recovery numeric check (recovery >= 0), penalty numeric check (penalty >= 0),
   driver_guilty text not null default 'Pending' check (driver_guilty in ('Pending','Yes','No')),
@@ -78,9 +80,14 @@ create table public.incident_history (
 create table public.incident_photos (
   id bigint generated always as identity primary key,
   incident_id uuid not null references public.incidents(id) on delete cascade,
+  kind text not null default 'incident' check (kind in ('incident','recovery')),
   path text not null unique, added_at timestamptz not null default now(),
   check (path like incident_id::text || '/%')
 );
+
+-- EVP 3767, evp3767 and EVP-3767 are all stored as EVP-3767
+create function public.tidy_code(t text) returns text language sql immutable set search_path = '' as
+$$ select regexp_replace(upper(trim(t)), '^([A-Z]+)[\s-]*([0-9]+)$', '\1-\2') $$;
 
 -- Rules that hold whatever the website sends
 create function public.check_incident() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -101,9 +108,10 @@ begin
       raise exception 'Supervisors cannot change the investigation or status';
     end if;
   end if;
+  new.driver_code := public.tidy_code(new.driver_code); new.fc_code := public.tidy_code(new.fc_code); new.vehicle_no := public.tidy_code(new.vehicle_no);
   if new.incident_date > (now() at time zone 'Asia/Karachi')::date then raise exception 'The incident date is in the future'; end if;
   if new.status = 'Closed' and (new.actual_cost is null or new.driver_guilty = 'Pending' or trim(new.action_taken) = '') then
-    raise exception 'To close, fill in the actual cost, driver guilty and action taken';
+    raise exception 'To close, fill in the damage cost, driver guilty and action taken';
   end if;
   new.updated_at := clock_timestamp();
   new.closed_at := case when new.status <> 'Closed' then null when tg_op = 'UPDATE' and old.status = 'Closed' then old.closed_at else now() end;
@@ -165,7 +173,7 @@ create policy remove on public.incidents for delete to authenticated using (publ
 
 create policy read on public.incident_history for select to authenticated using (exists (select 1 from public.incidents i where i.id = incident_id));
 create policy read on public.incident_photos for select to authenticated using (exists (select 1 from public.incidents i where i.id = incident_id));
-create policy add on public.incident_photos for insert to authenticated with check (public.can_edit_incident(incident_id));
+create policy add on public.incident_photos for insert to authenticated with check (public.can_edit_incident(incident_id) and (kind = 'incident' or public.my_role() in ('admin','editor')));
 
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on public.cities, public.routes, public.drivers, public.vehicles, public.incidents to authenticated;

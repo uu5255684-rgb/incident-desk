@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, isDemo } from './api'
-import { ROLES } from './model'
+import { ROLES, tidyCode } from './model'
 
 const SETS = { drivers: ['Drivers', [['employee_id', 'Employee ID', 'EVP-1234'], ['name', 'Name']]], vehicles: ['Buses', [['number', 'Bus number', 'KHI-012']]], routes: ['Routes', [['code', 'Route code', 'R-1'], ['name', 'Route name']]] }
 export default function Setup({ user, data, reload, setNote }) {
@@ -14,7 +14,7 @@ export default function Setup({ user, data, reload, setNote }) {
     e.preventDefault(); const row = { city: draft.city }
     for (const [k] of set[1]) row[k] = (draft[k] || '').trim()
     if (tab === 'drivers') { const m = row.employee_id.toUpperCase().match(/^([A-Z]+)[\s-]*(\d+)$/); if (!m) return setMsg('Write the employee ID as letters and a number, such as EVP-1234.'); row.employee_id = m[1] + '-' + m[2] }
-    if (tab === 'vehicles') row.number = row.number.toUpperCase()
+    if (tab === 'vehicles') row.number = tidyCode(row.number)
     if (await act(async () => { await api.saveRow(tab, row); await reload() }, 'Added')) setDraft({ city: draft.city })
   }
   return <>
@@ -26,7 +26,7 @@ export default function Setup({ user, data, reload, setNote }) {
         <select aria-label={`Role of ${p.email}`} value={p.role} disabled={self} onChange={(e) => person(p, { role: e.target.value })}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select aria-label={`City of ${p.email}`} value={p.city || ''} disabled={self} onChange={(e) => person(p, { city: e.target.value || null })}><option value="">All cities</option>{cities}</select>
         <label className="sw"><input type="checkbox" checked={p.active} disabled={self} onChange={(e) => person(p, { active: e.target.checked })} />{p.active ? 'On' : 'Off'}</label></li> })}</ul></section>
-      : <section className="box"><form className="adder" onSubmit={add}>{set[1].map(([k, l, ph]) => <label key={k} className="f"><span>{l}</span><input required placeholder={ph} value={draft[k] || ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>)}<label className="f"><span>City</span><select required value={draft.city || ''} onChange={(e) => setDraft({ ...draft, city: e.target.value })}><option value="">Choose a city</option>{cities}</select></label><button className="btn main">Add</button></form>
+      : <section className="box">{tab !== 'routes' && <p className="hint">These appear as suggestions while typing. Names and numbers that are not here can still be typed on the form.</p>}<form className="adder" onSubmit={add}>{set[1].map(([k, l, ph]) => <label key={k} className="f"><span>{l}</span><input required placeholder={ph} value={draft[k] || ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>)}<label className="f"><span>City</span><select required value={draft.city || ''} onChange={(e) => setDraft({ ...draft, city: e.target.value })}><option value="">Choose a city</option>{cities}</select></label><button className="btn main">Add</button></form>
         <input type="search" aria-label="Search this list" placeholder={`Search ${data[tab].length} ${set[0].toLowerCase()}`} value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="lines">{data[tab].filter((x) => Object.values(x).join(' ').toLowerCase().includes(q.toLowerCase())).slice(0, 200).map((x) => <li key={x.id}><div><span className={x.active ? '' : 'off'}>{set[1].map(([k]) => x[k]).join(', ')} <small>{x.city}</small></span><button className="link" onClick={() => act(async () => { await api.saveRow(tab, { id: x.id, active: !x.active }); await reload() }, 'Saved')}>{x.active ? 'Hide from form' : 'Show in form'}</button></div></li>)}</ul></section>}
     {isDemo && <button className="btn" onClick={() => act(async () => { api.reset(); await reload(); await loadPeople() }, 'Sample data restored')}>Reset the sample data</button>}

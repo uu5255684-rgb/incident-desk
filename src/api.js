@@ -1,9 +1,9 @@
 // One interface, two sources: Supabase when config.js is filled in, sample data otherwise.
 import { createClient } from '@supabase/supabase-js'
-import { config, localDate, shiftMonth, can, TYPES, CAUSES } from './model'
+import { config, localDate, shiftMonth, can, tidyCode, TYPES, CAUSES } from './model'
 
 export const isDemo = !config.supabaseUrl
-const FIELDS = ['incident_date', 'incident_time', 'city', 'route_id', 'driver_id', 'vehicle_id', 'location', 'type', 'severity', 'injuries', 'third_party', 'police', 'police_ref', 'description', 'estimated_cost']
+const FIELDS = ['incident_date', 'incident_time', 'city', 'route_id', 'driver_name', 'driver_code', 'fc_name', 'fc_code', 'vehicle_no', 'location', 'type', 'severity', 'injuries', 'third_party', 'police', 'police_ref', 'description', 'remarks', 'estimated_cost']
 const JUDGED = ['actual_cost', 'recovery', 'penalty', 'driver_guilty', 'root_cause', 'action_taken', 'status']
 const clean = (f, user) => {
   const out = {}
@@ -11,7 +11,8 @@ const clean = (f, user) => {
     let v = f[k]
     if (['estimated_cost', 'actual_cost', 'recovery', 'penalty'].includes(k)) v = v === '' || v == null ? null : Number(v)
     if (k === 'injuries') v = Number(v) || 0
-    if (['route_id', 'driver_id', 'vehicle_id'].includes(k)) v = v ? Number(v) : null
+    if (k === 'route_id') v = v ? Number(v) : null
+    if (['driver_code', 'fc_code', 'vehicle_no'].includes(k)) v = tidyCode(v)
     out[k] = typeof v === 'string' ? v.trim() : v ?? null
   }
   return out
@@ -51,16 +52,16 @@ function live() {
     async photos(id) {
       const rows = await run(db.from('incident_photos').select('*').eq('incident_id', id).order('id'))
       if (!rows.length) return []
-      return (await run(db.storage.from('incident-photos').createSignedUrls(rows.map((r) => r.path), 3600))).map((s) => s.signedUrl).filter(Boolean)
+      return (await run(db.storage.from('incident-photos').createSignedUrls(rows.map((r) => r.path), 3600))).map((s, n) => ({ url: s.signedUrl, kind: rows[n].kind })).filter((p) => p.url)
     },
-    async addPhotos(id, files) { for (const file of files) { const path = `${id}/${crypto.randomUUID()}.jpg`; await run(db.storage.from('incident-photos').upload(path, await shrink(file), { contentType: 'image/jpeg' })); await run(db.from('incident_photos').insert({ incident_id: id, path })) } },
+    async addPhotos(id, files, kind) { for (const file of files) { const path = `${id}/${crypto.randomUUID()}.jpg`; await run(db.storage.from('incident-photos').upload(path, await shrink(file), { contentType: 'image/jpeg' })); await run(db.from('incident_photos').insert({ incident_id: id, path, kind })) } },
     profiles: () => all('profiles', 'email'),
     async saveRow(table, { id, ...row }) { const r = await run(id ? db.from(table).update(row).eq('id', id).select() : db.from(table).insert(row).select()); if (!r.length) throw new Error('You do not have access to change this.') },
   }
 }
 
 function demo() {
-  const KEY = 'incident-desk-demo-v1', pics = {}
+  const OLD = 'incident-desk-demo-v1', KEY = 'incident-desk-demo-v2', pics = {}
   const cities = ['Karachi', 'Hyderabad', 'Sukkur', 'Larkana', 'Mirpur Khas', 'Nawabshah'].map((name) => ({ name, active: true }))
   const profiles = [['admin', 'Sample admin'], ['editor', 'Sample editor'], ['supervisor', 'Sample supervisor', 'Karachi'], ['viewer', 'Sample manager']].map(([role, full_name, city]) => ({ id: role, email: role + '@example.com', full_name, role, city: city || null, active: true }))
   function seed() {
@@ -80,14 +81,21 @@ function demo() {
         const city = r() < 0.5 ? 'Karachi' : pick(cities).name, mine = (l) => l.filter((x) => x.city === city), type = pick([...TYPES, 'Collision', 'Scratch']), age = -m * 30 + (Number(today.slice(8)) - Number(date.slice(8)))
         const closed = r() < Math.min(0.97, age / 40), est = 2000 * Math.ceil(r() * r() * 45), third = type === 'Collision' && r() < 0.7, cause = third ? 'Third party' : pick(CAUSES), police = third && r() < 0.35
         const h = pick([7, 8, 8, 9, 11, 13, 14, 16, 17, 17, 18, 18, 19, 20, 21])
-        incidents.push({ id: 'i' + incidents.length, ref: '', incident_date: date, incident_time: `${String(h).padStart(2, '0')}:${pick(['00', '10', '20', '35', '45'])}`, city, route_id: r() < 0.94 ? pick(mine(routes)).id : null, driver_id: pick(mine(drivers)).id, vehicle_id: pick(mine(vehicles)).id, location: pick(['Main terminal', 'Bus stop', 'Depot gate', 'Main road junction', 'Flyover exit']), type, severity: pick(['Minor', 'Minor', 'Minor', 'Moderate', 'Moderate', 'Major']), injuries: type === 'Passenger incident' && r() < 0.5 ? 1 : 0, third_party: third ? pick(['Car', 'Motorcycle', 'Rickshaw', 'Truck']) : '', police, police_ref: police && r() < 0.7 ? 'DEMO-' + (100 + k) : '', description: text[type], estimated_cost: r() < 0.88 ? est : null, actual_cost: closed ? Math.round((est * (0.7 + r() * 0.7)) / 500) * 500 : null, recovery: closed ? (third && r() < 0.7 ? Math.round((est * 0.6) / 500) * 500 : 0) : null, penalty: closed && cause === 'Driver error' ? 1000 : closed ? 0 : null, driver_guilty: closed ? (cause === 'Driver error' ? 'Yes' : 'No') : 'Pending', root_cause: closed ? cause : '', action_taken: closed ? 'Repaired at the depot and returned to service.' : '', status: closed ? 'Closed' : pick(['Reported', 'Verified', 'Investigation']), created_by: city === 'Karachi' ? 'supervisor' : 'editor', updated_at: '1' })
+        incidents.push({ id: 'i' + incidents.length, ref: '', incident_date: date, incident_time: `${String(h).padStart(2, '0')}:${pick(['00', '10', '20', '35', '45'])}`, city, route_id: r() < 0.94 ? pick(mine(routes)).id : null, ...((x) => ({ driver_name: x.name, driver_code: x.employee_id }))(pick(mine(drivers))), ...((n) => ({ fc_name: 'Sample F.C ' + n, fc_code: 'FC-' + (200 + n) }))(1 + Math.floor(r() * 9)), vehicle_no: pick(mine(vehicles)).number, location: pick(['Main terminal', 'Bus stop', 'Depot gate', 'Main road junction', 'Flyover exit']), type, severity: pick(['Minor', 'Minor', 'Minor', 'Moderate', 'Moderate', 'Major']), injuries: type === 'Passenger incident' && r() < 0.5 ? 1 : 0, third_party: third ? pick(['Car', 'Motorcycle', 'Rickshaw', 'Truck']) : '', police, police_ref: police && r() < 0.7 ? 'DEMO-' + (100 + k) : '', description: text[type], remarks: closed ? 'Checked by the depot.' : '', estimated_cost: r() < 0.88 ? est : null, actual_cost: closed ? Math.round((est * (0.7 + r() * 0.7)) / 500) * 500 : null, recovery: closed ? (third && r() < 0.7 ? Math.round((est * 0.6) / 500) * 500 : 0) : null, penalty: closed && cause === 'Driver error' ? 1000 : closed ? 0 : null, driver_guilty: closed ? (cause === 'Driver error' ? 'Yes' : 'No') : 'Pending', root_cause: closed ? cause : '', action_taken: closed ? 'Repaired at the depot and returned to service.' : '', status: closed ? 'Closed' : pick(['Reported', 'Verified', 'Investigation']), created_by: city === 'Karachi' ? 'supervisor' : 'editor', updated_at: '1' })
       }
     }
     incidents.sort((a, b) => a.incident_date.localeCompare(b.incident_date)).forEach((i, n) => { i.ref = `SND-${i.incident_date.slice(0, 4)}-${String(n + 1).padStart(5, '0')}` })
     return { routes, drivers, vehicles, incidents, cities, profiles, history: [], next: incidents.length + 1 }
   }
   let d
-  try { d = JSON.parse(localStorage.getItem(KEY)) } catch { /* private window */ }
+  try {
+    d = JSON.parse(localStorage.getItem(KEY))
+    const old = !d && JSON.parse(localStorage.getItem(OLD))
+    if (old) { // carry over what was entered before names could be typed
+      for (const i of old.incidents) { const x = old.drivers.find((y) => y.id === i.driver_id), v = old.vehicles.find((y) => y.id === i.vehicle_id); Object.assign(i, { driver_name: x?.name || 'Unknown', driver_code: x?.employee_id || '', vehicle_no: v?.number || 'Unknown', fc_name: '', fc_code: '', remarks: '' }) }
+      d = old
+    }
+  } catch { /* private window */ }
   d ||= seed()
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(d)) } catch { /* the demo still works until reload */ } }
   let me = null
@@ -110,7 +118,7 @@ function demo() {
     },
     history: async (id) => copy(d.history.filter((h) => h.incident_id === id)),
     photos: async (id) => pics[id] || [],
-    async addPhotos(id, files) { for (const f of files) (pics[id] ||= []).push(URL.createObjectURL(await shrink(f))) },
+    async addPhotos(id, files, kind) { for (const f of files) (pics[id] ||= []).push({ url: URL.createObjectURL(await shrink(f)), kind }) },
     profiles: async () => copy(d.profiles),
     async saveRow(table, { id, ...row }) {
       const l = d[table]
