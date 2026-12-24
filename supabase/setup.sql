@@ -50,8 +50,8 @@ create table public.incidents (
   ref text not null unique,
   incident_date date not null, incident_time time not null,
   city text not null references public.cities(name) on update cascade,
-  route_id bigint references public.routes(id),
-  -- typed by hand; the drivers and vehicles lists only offer suggestions
+  route text not null default '',
+  -- typed by hand; the routes, drivers and vehicles lists only offer suggestions
   driver_name text not null check (length(trim(driver_name)) > 0), driver_code text not null default '',
   fc_name text not null default '', fc_code text not null default '',
   vehicle_no text not null check (length(trim(vehicle_no)) > 0),

@@ -1,6 +1,6 @@
 # Incident Desk: setup guide
 
-`docs/` folder mein tayyar app hai. `config.js` khaali ho to yeh sample data ke saath demo chalati hai.
+`docs` folder mein tayyar app hai. `config.js` khaali ho to app **is computer ke browser mein** data save karti hai (login aur sharing ke baghair). Har hafte **Download backup** dabayein. Supabase jorne pe data online save hota hai aur har user ka apna login hota hai.
 
 ## Asli version on karna
 

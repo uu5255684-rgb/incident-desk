@@ -12,6 +12,10 @@ export const shiftMonth = (m, n) => { const d = at(m); d.setMonth(d.getMonth() +
 export const monthName = (m, o = { month: 'long', year: 'numeric' }) => at(m).toLocaleDateString('en-GB', o)
 export const niceDate = (s) => at(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 export const daysSince = (s) => Math.round((at(localDate()) - at(s)) / 864e5)
+export const shiftDay = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); return localDate(d) }
+export const longDate = (s) => at(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+// the month as calendar weeks, Monday first, with null for the empty corners
+export const calendar = (m) => { const d = at(m), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return [...Array((d.getDay() + 6) % 7).fill(null), ...Array.from({ length: n }, (_, i) => `${m}-${pad(i + 1)}`)] }
 export const rs = (n) => 'Rs ' + Math.round(n).toLocaleString('en-PK')
 export const isOpen = (i) => !['Closed', 'Cancelled'].includes(i.status)
 
@@ -46,19 +50,21 @@ const totals = (l) => {
   const known = l.filter((i) => i.actual_cost != null)
   return { n: l.length, open: l.filter(isOpen).length, damage: sum(known, 'actual_cost'), known: known.length, recovery: sum(l, 'recovery'), rate: sum(known, 'actual_cost') ? sum(known, 'recovery') / sum(known, 'actual_cost') : null, injuries: sum(l, 'injuries') }
 }
-export function analyse(all, month, city) {
-  const live = all.filter((i) => i.status !== 'Cancelled' && (!city || i.city === city)), today = localDate(), now = month === today.slice(0, 7)
-  const list = live.filter((i) => i.incident_date.startsWith(month)), pm = shiftMonth(month, -1), day = today.slice(8)
+export function analyse(all, period, city) { // period is a month (2026-12) or one day (2026-12-01)
+  const day1 = period.length > 7, month = period.slice(0, 7)
+  const live = all.filter((i) => i.status !== 'Cancelled' && (!city || i.city === city)), today = localDate(), now = !day1 && month === today.slice(0, 7)
+  const list = live.filter((i) => i.incident_date.startsWith(period)), pm = day1 ? shiftDay(period, -1) : shiftMonth(month, -1), day = today.slice(8)
   // a month still running is compared with the same days of the month before
   const prev = live.filter((i) => i.incident_date.startsWith(pm) && (!now || i.incident_date.slice(8) <= day))
   const hours = Array.from({ length: 8 }, (_, h) => [`${pad(h * 3)}–${pad(h * 3 + 3)}`, list.filter((i) => Math.floor(+i.incident_time.slice(0, 2) / 3) === h).length])
   const repeat = (f) => count(list, f).filter((x) => x[1] > 1)
   return {
-    list, now: totals(list), prev: totals(prev), prevLabel: now ? `1–${+day} ${monthName(pm, { month: 'short' })}` : monthName(pm, { month: 'long' }),
-    cities: count(list, (i) => i.city), types: count(list, (i) => i.type), routes: count(list, (i) => i.route_id).slice(0, 6), hours, causes: count(list, (i) => i.root_cause || 'Not decided yet'),
+    list, now: totals(list), prev: totals(prev), byDay: count(live.filter((i) => i.incident_date.startsWith(month)), (i) => i.incident_date),
+    prevLabel: day1 ? 'the day before' : now ? `1–${+day} ${monthName(pm, { month: 'short' })}` : monthName(pm, { month: 'long' }),
+    cities: count(list, (i) => i.city), types: count(list, (i) => i.type), routes: count(list, (i) => i.route && `${i.city}, ${i.route}`).slice(0, 6), hours, causes: count(list, (i) => i.root_cause || 'Not decided yet'),
     drivers: repeat(driverKey), vehicles: repeat((i) => i.vehicle_no),
     trend: Array.from({ length: 12 }, (_, n) => shiftMonth(month, n - 11)).map((m) => [m, live.filter((i) => i.incident_date.startsWith(m)).length]),
     overdue: live.filter((i) => isOpen(i) && daysSince(i.incident_date) > 15).sort((a, b) => a.incident_date.localeCompare(b.incident_date)),
-    gaps: [['Damage cost still pending', list.filter((i) => i.actual_cost == null).length], ['Driver guilty not decided', list.filter((i) => i.driver_guilty === 'Pending').length], ['No driver ID', list.filter((i) => !i.driver_code).length], ['No route chosen', list.filter((i) => !i.route_id).length], ['Police called, no report number', list.filter((i) => i.police && !i.police_ref).length]].filter((g) => g[1]),
+    gaps: [['Damage cost still pending', list.filter((i) => i.actual_cost == null).length], ['Driver guilty not decided', list.filter((i) => i.driver_guilty === 'Pending').length], ['No driver ID', list.filter((i) => !i.driver_code).length], ['No route chosen', list.filter((i) => !i.route).length], ['Police called, no report number', list.filter((i) => i.police && !i.police_ref).length]].filter((g) => g[1]),
   }
 }

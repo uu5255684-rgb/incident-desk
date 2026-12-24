@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bus, Map as MapIcon } from 'lucide-react'
 import { config } from './model'
-import { api, isDemo } from './api'
+import { api, isLocal } from './api'
 import { Name } from './App.jsx'
 
-const DEMO = [['admin', 'Admin', 'Everything, including users and lists'], ['editor', 'Editor', 'Add, edit, investigate and close'], ['supervisor', 'Supervisor', 'Karachi only, own reports'], ['viewer', 'Viewer', 'Look and download only']]
+const ROLE = [['admin', 'Admin', 'Everything, including users and lists'], ['editor', 'Editor', 'Add, edit, investigate and close'], ['supervisor', 'Supervisor', 'One city, own reports'], ['viewer', 'Viewer', 'Look and download only']]
 const PLACES = ['Karachi', 'Hyderabad', 'Mirpur Khas', 'Nawabshah', 'Sukkur', 'Larkana']
 function Scene({ children }) {
   const canvas = useRef(), card = useRef(), labels = useRef({}), gate = useRef(), [mode, setMode] = useState('map'), [status, setStatus] = useState(''), [plain, setPlain] = useState(false)
@@ -29,9 +29,9 @@ export function Login({ onIn }) {
   return (
     <Scene>
       <Name />
-      {isDemo ? <>
-        <h1>Choose who you are</h1><p>A demo with made-up data. Each role sees a different app.</p>
-        <div className="roles">{DEMO.map(([id, label, text]) => <button key={id} onClick={() => run(async () => { await api.signIn(id); await onIn() })}><b>{label}</b><span>{text}</span></button>)}</div>
+      {isLocal ? <>
+        <h1>Choose who you are</h1><p>Everything is saved on this computer. There is no password here, so anyone using this browser can open it.</p>
+        <div className="roles">{ROLE.map(([id, label, text]) => <button key={id} onClick={() => run(async () => { await api.signIn(id); await onIn() })}><b>{label}</b><span>{text}</span></button>)}</div>
         {msg && <p className="bad" role="alert">{msg}</p>}
       </> : <form onSubmit={(e) => { e.preventDefault(); run(async () => { await api.signIn(email.trim(), password); await onIn() }) }}>
         <h1>Sign in</h1>
