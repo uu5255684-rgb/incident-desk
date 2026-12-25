@@ -16,6 +16,9 @@ export const shiftDay = (s, n) => { const d = at(s); d.setDate(d.getDate() + n);
 export const longDate = (s) => at(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 // the month as calendar weeks, Monday first, with null for the empty corners
 export const calendar = (m) => { const d = at(m), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return [...Array((d.getDay() + 6) % 7).fill(null), ...Array.from({ length: n }, (_, i) => `${m}-${pad(i + 1)}`)] }
+// the same weeks as the calendar's rows, cut at the ends of the month so that the weeks add up to the month
+export const weeksOf = (m) => { const c = calendar(m), out = []; for (let i = 0; i < c.length; i += 7) { const w = c.slice(i, i + 7).filter(Boolean); out.push([w[0], w[w.length - 1]]) } return out }
+export const weekName = ([a, b], n) => `Week ${n + 1}: ${a === b ? '' : Number(a.slice(8)) + '–'}${Number(b.slice(8))} ${monthName(b, { month: 'short' })}`
 export const rs = (n) => 'Rs ' + Math.round(n).toLocaleString('en-PK')
 export const isOpen = (i) => !['Closed', 'Cancelled'].includes(i.status)
 

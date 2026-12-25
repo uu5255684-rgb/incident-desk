@@ -54,6 +54,7 @@ function live() {
       if (!rows.length) return []
       return (await run(db.storage.from('incident-photos').createSignedUrls(rows.map((r) => r.path), 3600))).map((s, n) => ({ url: s.signedUrl, kind: rows[n].kind })).filter((p) => p.url)
     },
+    async photoFiles(id) { const out = []; for (const p of await this.photos(id)) { const r = await fetch(p.url); if (!r.ok) throw new Error('A photo could not be downloaded'); out.push({ kind: p.kind, blob: await r.blob() }) } return out },
     async addPhotos(id, files, kind) { for (const file of files) { const path = `${id}/${crypto.randomUUID()}.jpg`; await run(db.storage.from('incident-photos').upload(path, await shrink(file), { contentType: 'image/jpeg' })); await run(db.from('incident_photos').insert({ incident_id: id, path, kind })) } },
     profiles: () => all('profiles', 'email'),
     async saveRow(table, { id, ...row }) { const r = await run(id ? db.from(table).update(row).eq('id', id).select() : db.from(table).insert(row).select()); if (!r.length) throw new Error('You do not have access to change this.') },
@@ -87,6 +88,7 @@ function local() {
     },
     history: (id) => store.read((d) => d.history.filter((h) => h.incident_id === id)),
     photos: async (id) => (await store.photosOf(id)).map((p) => ({ url: URL.createObjectURL(p.blob), kind: p.kind })),
+    photoFiles: (id) => store.photosOf(id),
     async addPhotos(id, files, kind) { for (const f of files) { const blob = await shrink(f); await store.write((_, p) => { p.add({ incident: id, kind, blob }) }) } },
     profiles: () => store.read((d) => d.profiles),
     async saveRow(table, { id, ...row }) {

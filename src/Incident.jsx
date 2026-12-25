@@ -1,6 +1,7 @@
 import { cloneElement, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Camera, X } from 'lucide-react'
 import { api } from './api'
+import ExcelButton from './ExcelButton.jsx'
 import { can, CAUSES, localDate, niceDate, problems, rs, SEVERITIES, STATUSES, tidyCode, TYPES } from './model'
 
 const LABEL = { incident_date: 'Date', incident_time: 'Time', city: 'City', route: 'Route', driver_name: 'Driver name', driver_code: 'Driver ID', fc_name: 'F.C name', fc_code: 'F.C ID', vehicle_no: 'Bus number', location: 'Location', type: 'Type', severity: 'Severity', injuries: 'People injured', third_party: 'Third party', police: 'Police called', police_ref: 'Police report', description: 'Description', remarks: 'Remarks', estimated_cost: 'Estimated damage cost', actual_cost: 'Damage cost', recovery: 'Recovery', penalty: 'Penalty', driver_guilty: 'Driver guilty', root_cause: 'Root cause', action_taken: 'Action taken', status: 'Status' }
@@ -15,7 +16,7 @@ function Shots({ files, setFiles, label, onAdd }) {
   useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls])
   return <div className="pics wide">{urls.map((u, n) => <figure key={u}><img src={u} alt={`New picture ${n + 1}`} /><button type="button" aria-label={`Remove picture ${n + 1}`} onClick={() => setFiles(files.filter((_, x) => x !== n))}><X size={16} /></button></figure>)}<label className="shoot"><Camera size={24} /><span>{label}</span><input type="file" accept="image/*" multiple onChange={(e) => { setFiles([...files, ...e.target.files].slice(0, 6)); onAdd(); e.target.value = '' }} /></label></div>
 }
-export default function Incident({ user, data, go, id, date, saved, setDirty }) {
+export default function Incident({ user, data, go, id, date, saved, setDirty, setNote }) {
   const rec = id && data.incidents.find((i) => i.id === id), editable = rec ? can.edit(user, rec) : can.add(user), judge = can.judge(user)
   const [edit, setEdit] = useState(!rec), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [errs, setErrs] = useState({}), [files, setFiles] = useState([]), [proof, setProof] = useState([]), [photos, setPhotos] = useState([]), [history, setHistory] = useState([])
   const blank = () => ({ incident_date: date || localDate(), incident_time: '', city: user.role === 'supervisor' ? user.city || '' : '', route: '', driver_name: '', driver_code: '', fc_name: '', fc_code: '', vehicle_no: '', location: '', type: '', severity: '', injuries: 0, third_party: '', police: false, police_ref: '', description: '', remarks: '', estimated_cost: '', actual_cost: '', recovery: '', penalty: '', driver_guilty: 'Pending', root_cause: '', action_taken: '', status: 'Reported' })
@@ -64,7 +65,7 @@ export default function Incident({ user, data, go, id, date, saved, setDirty }) 
 
   return <>
     <button className="link back" onClick={() => go({ page: 'list' })}><ArrowLeft size={17} />All incidents</button>
-    <header className="head"><h1>{rec ? rec.ref : 'Report an incident'}</h1>{rec && !edit && <div className="row"><span className={'st ' + rec.status}>{rec.status}</span>{editable && <button className="btn main" onClick={() => setEdit(true)}>{judge && rec.status !== 'Closed' ? 'Update' : 'Edit'}</button>}</div>}</header>
+    <header className="head"><h1>{rec ? rec.ref : 'Report an incident'}</h1>{rec && !edit && <div className="row"><span className={'st ' + rec.status}>{rec.status}</span><ExcelButton one={rec} setNote={setNote} />{editable && <button className="btn main" onClick={() => setEdit(true)}>{judge && rec.status !== 'Closed' ? 'Update' : 'Edit'}</button>}</div>}</header>
     {msg && <p className="bad" role="alert">{msg}</p>}
     {edit && editable ? <form className="form" onSubmit={submit} noValidate>
       {rec && judge && <fieldset><legend>Progress</legend>{row('status', 'Status', 'حیثیت', sel('status', STATUSES), { hint: 'Closing needs the damage cost, driver guilty and action taken.' })}</fieldset>}

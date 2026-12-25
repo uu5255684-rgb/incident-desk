@@ -37,7 +37,7 @@ export default function App() {
     try { const url = URL.createObjectURL(await backupFile()), a = document.createElement('a'); a.href = url; a.download = `incident-desk-backup-${localDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); await markBackup(); await load(); setNote('Backup downloaded. Keep the file somewhere safe.') } catch (e) { setError('The backup could not be made: ' + e.message) }
   }
   const saved = async (i, message) => { setDirty(false); await load(); setNote(message); setView({ page: 'incident', id: i.id }); scrollTo(0, 0) }
-  const common = { user, data, go }
+  const common = { user, data, go, setNote }
   return (
     <div className="shell">
       <aside className="side">
@@ -55,7 +55,7 @@ export default function App() {
         {!data ? !error && <p className="wait">Loading incidents…</p>
           : view.page === 'month' ? <Month {...common} />
           : view.page === 'list' ? <List key={JSON.stringify(view)} {...common} start={view} />
-          : view.page === 'setup' && can.admin(user) ? <Setup {...common} reload={load} backup={backup} setNote={setNote} />
+          : view.page === 'setup' && can.admin(user) ? <Setup {...common} reload={load} backup={backup} />
           : <Incident key={view.id || 'new' + (view.date || '')} {...common} id={view.id} date={view.date} saved={saved} setDirty={setDirty} />}
       </main>
       {ask && <div className="veil"><div className="card ask" role="alertdialog" aria-label="Unsaved changes"><h2>Leave without saving?</h2><p>What you typed on this incident will be lost.</p><div className="row"><button className="btn main" autoFocus onClick={() => setAsk(null)}>Keep editing</button><button className="btn" onClick={() => go(ask, true)}>Leave</button></div></div></div>}

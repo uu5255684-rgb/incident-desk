@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { analyse, calendar, can, driverKey, daysSince, localDate, longDate, monthName, niceDate, rs, shiftDay, shiftMonth } from './model'
 import { Rows } from './List.jsx'
+import ExcelButton from './ExcelButton.jsx'
 
 const Change = ({ a, b, label }) => (a || b ? <small>{a === b ? 'Same as' : `${Math.abs(a - b)} ${a > b ? 'more' : 'fewer'} than`} {label}</small> : null)
 function Bars({ title, rows, name = (x) => x, onPick }) {
@@ -17,7 +18,7 @@ function Calendar({ month, day, counts, setDay }) {
   </div>
 }
 let last = null // come back to the same day after opening or adding an incident
-export default function Month({ user, data, go }) {
+export default function Month({ user, data, go, setNote }) {
   const today = localDate(), [month, setMonth] = useState(last?.month || today.slice(0, 7)), [day, setDay] = useState(last?.day || null), [city, setCity] = useState(last?.city || '')
   useEffect(() => { last = { month, day, city } }, [month, day, city])
   const period = day || month, a = useMemo(() => analyse(data.incidents, period, city), [data, period, city]), when = day ? 'this day' : 'this month'
@@ -25,15 +26,16 @@ export default function Month({ user, data, go }) {
   const step = (n) => { if (day) { const d = shiftDay(day, n); setDay(d); setMonth(d.slice(0, 7)) } else setMonth(shiftMonth(month, n)) }
   const Repeat = ({ title, rows, name, field }) => <section className="box"><h2>{title}</h2>{rows.length ? <ul className="lines">{rows.slice(0, 6).map(([id, n]) => <li key={id}><button onClick={() => open({ [field]: id })}><span>{name(id)}</span><b>{n} incidents</b></button></li>)}</ul> : <p className="none">No repeats {when}.</p>}</section>
   const list = useMemo(() => data.incidents.filter((i) => i.incident_date === day && (!city || i.city === city)).sort((x, y) => x.incident_time.localeCompare(y.incident_time)), [data, day, city])
+  const inPeriod = useMemo(() => data.incidents.filter((i) => i.incident_date.startsWith(period) && (!city || i.city === city)), [data, period, city])
   return <>
     <header className="head"><div className="step"><button onClick={() => step(-1)} aria-label={day ? 'Day before' : 'Month before'}><ChevronLeft /></button><h1>{day ? longDate(day) : monthName(month)}</h1><button disabled={day ? day >= today : month >= today.slice(0, 7)} onClick={() => step(1)} aria-label={day ? 'Day after' : 'Month after'}><ChevronRight /></button></div>
-      <div className="row">{day && <button className="btn" onClick={() => setDay(null)}>Whole month</button>}<select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}><option value="">All cities</option>{data.cities.map((c) => <option key={c.name}>{c.name}</option>)}</select></div></header>
+      <div className="row">{day && <button className="btn" onClick={() => setDay(null)}>Whole month</button>}<select aria-label="City" value={city} onChange={(e) => setCity(e.target.value)}><option value="">All cities</option>{data.cities.map((c) => <option key={c.name}>{c.name}</option>)}</select><ExcelButton list={inPeriod} period={{ by: day ? 'day' : 'month', month, name: [day ? niceDate(day) : monthName(month), city].filter(Boolean).join(', '), file: ['incidents', period, city.replace(/ /g, '-')].filter(Boolean).join('-') }} setNote={setNote} /></div></header>
     <section className="hero">
       <div className="count"><button onClick={() => open({})} disabled={!a.now.n}><b>{a.now.n}</b><span>{a.now.n === 1 ? 'incident' : 'incidents'} {when}</span><Change a={a.now.n} b={a.prev.n} label={a.prevLabel} /></button>
         <p>{day ? 'Click the same day again to go back to the month.' : 'Click a day to see only that day.'}</p>{can.add(user) && <button className="btn" onClick={() => go({ page: 'incident', id: null, date: day || undefined })}><Plus size={18} />{day ? 'Add to this day' : 'Report incident'}</button>}</div>
       <Calendar month={month} day={day} counts={a.byDay} setDay={setDay} />
     </section>
-    {day && <section className="dayrows"><h2>Incidents on {niceDate(day)}</h2>{list.length ? <Rows list={list} go={go} /> : <p className="none">Nothing was reported on this day.</p>}</section>}
+    {day && <section className="dayrows"><h2>Incidents on {niceDate(day)}</h2>{list.length ? <Rows list={list} go={go} setNote={setNote} /> : <p className="none">Nothing was reported on this day.</p>}</section>}
     <dl className="facts">
       <div><dt>Damage cost</dt><dd>{rs(a.now.damage)}</dd><small>{a.now.n ? `Known for ${a.now.known} of ${a.now.n}` : 'No incidents'}</small></div>
       <div><dt>Recovered</dt><dd>{rs(a.now.recovery)}</dd><small>{a.now.rate == null ? 'No damage costs yet' : `${Math.round(a.now.rate * 100)}% of the known damage`}</small></div>
