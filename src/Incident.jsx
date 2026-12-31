@@ -1,4 +1,5 @@
 import { cloneElement, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { ArrowLeft, Camera, X } from 'lucide-react'
 import { api } from './api'
 import ExcelButton from './ExcelButton.jsx'
@@ -36,7 +37,7 @@ export default function Incident({ user, data, go, id, date, saved, setDirty, se
   const type = (k, other, v) => { put(k, v); if (filled.current[other] && filled.current[other] === f[other]) put(other, ''); delete filled.current[other] }
   const match = (w, k, other) => {
     const v = f[k] || '', hit = v.trim() && !f[other] ? known[w].filter((x) => (k.endsWith('_name') ? x[1].toLowerCase() === v.trim().toLowerCase() : x[0] === tidyCode(v))) : []
-    if (hit.length === 1) { filled.current[other] = hit[0][k.endsWith('_name') ? 0 : 1]; put(other, filled.current[other]) }
+    if (hit.length === 1) { filled.current[other] = hit[0][k.endsWith('_name') ? 0 : 1]; flushSync(() => put(other, filled.current[other])) }
   }
   const who = (w, k, p) => { const other = w + (k.endsWith('_name') ? '_code' : '_name'); return <input value={f[k] ?? ''} autoComplete="off" list={k + '-offer'} onChange={(e) => type(k, other, e.target.value)} onBlur={() => match(w, k, other)} onFocus={(e) => { const box = e.target; setTimeout(() => filled.current[k] && document.activeElement === box && box.select(), 30) }} {...p} /> }
   const inp = (k, p = {}) => <input value={f[k] ?? ''} onChange={(e) => put(k, e.target.value)} {...p} />

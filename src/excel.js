@@ -103,3 +103,16 @@ export async function listExcel(list, period, step) {
     { data: summary(rows, period), sheet: 'Summary', columns: [30, 12, 16, 16, 14, 12].map((width) => ({ width })), showGridLines: false }], period.file)
   return pics.reduce((n, p) => n + p.lost, 0)
 }
+// recoveries and penalties: the totals, then the incidents behind them
+export async function moneyExcel({ title: name, what, tables, heads, total, pending, list, file }) {
+  const W = 5, data = [title(name, W), [{ value: what.join(', '), columnSpan: W, fontWeight: 'bold' }, ...Array(W - 1).fill(null)], [{ value: who, columnSpan: W }, ...Array(W - 1).fill(null)]]
+  const note = (value) => data.push([{ value, columnSpan: W, textColor: '#6b5c58' }, ...Array(W - 1).fill(null)])
+  note('Amounts are counted in the month the incident happened. Cancelled incidents are left out.')
+  if (pending) note(`Damage cost is still pending for ${pending} of ${total.n}, so the damage total is not final.`)
+  const bold = { fontWeight: 'bold', backgroundColor: PALE }, money = { format: '#,##0' }
+  const line = (r, o = {}) => [{ value: r.name, ...o }, { value: r.n, ...o }, ...[r.damage, r.recovery, r.penalty].map((value) => (value == null ? { value: 'Pending', align: 'right', ...o } : { value, ...money, ...o }))]
+  for (const t of tables) data.push([], band(t.title, W), [{ value: t.first, ...bold }, ...heads.map((value) => ({ value, align: 'right', ...bold }))], ...t.rows.map((r) => line(r)), line({ ...total, name: 'Total' }, bold))
+  const keys = ['ref', 'incident_date', 'city', 'driver_name', 'driver_code', 'vehicle_no', 'type', 'actual_cost', 'recovery', 'penalty', 'driver_guilty', 'status'], cols = keys.map((k) => COLS.find((c) => c[1] === k))
+  const rows = [...list].reverse(), sheet = [cols.map(([value]) => ({ value, fontWeight: 'bold', textColor: '#ffffff', backgroundColor: RED, height: 22, alignVertical: 'center' })), ...rows.map((i) => cols.map(([, k]) => cell(i, k)))]
+  await send([{ data, sheet: 'Totals', columns: [34, 12, 16, 16, 16].map((width) => ({ width })), showGridLines: false }, { data: sheet, sheet: 'Incidents', columns: cols.map((c) => ({ width: c[2] })), stickyRowsCount: 1 }], file)
+}

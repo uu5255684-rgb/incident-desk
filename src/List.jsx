@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import ExcelButton from './ExcelButton.jsx'
-import { driverKey, isOpen, localDate, monthName, niceDate, STATUSES, weekName, weeksOf } from './model'
+import { driverKey, isOpen, localDate, monthName, niceDate, squash, STATUSES, weekName, weeksOf } from './model'
 
 export function Rows({ list, go, setNote }) {
   return <ul className="rows">{list.map((i) => <li key={i.id}><button className="open" onClick={() => go({ page: 'incident', id: i.id })}>
       <span className="ref"><b>{i.ref}</b><small>{niceDate(i.incident_date)}, {i.incident_time.slice(0, 5)}</small></span><span><b>{i.type}, {i.severity.toLowerCase()}</b><small>{i.location}, {i.city}</small></span><span><b>{i.vehicle_no}</b><small>{i.driver_name}{i.driver_code && `, ${i.driver_code}`}</small></span><span className={'st ' + i.status}>{i.status}</span></button><ExcelButton one={i} short setNote={setNote} /></li>)}</ul>
 }
 const BY = [['none', 'All'], ['month', 'Monthly'], ['week', 'Weekly'], ['day', 'Daily']]
-const squash = (t) => String(t || '').toLowerCase().replace(/[\s-]+/g, '')
 export default function List({ data, go, start, setNote }) {
   const today = localDate()
   const [q, setQ] = useState(''), [show, setShow] = useState(100), [f, setF] = useState({ city: '', status: '', ...start })

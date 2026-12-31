@@ -71,3 +71,8 @@ export function analyse(all, period, city) { // period is a month (2026-12) or o
     gaps: [['Damage cost still pending', list.filter((i) => i.actual_cost == null).length], ['Driver guilty not decided', list.filter((i) => i.driver_guilty === 'Pending').length], ['No driver ID', list.filter((i) => !i.driver_code).length], ['No route chosen', list.filter((i) => !i.route).length], ['Police called, no report number', list.filter((i) => i.police && !i.police_ref).length]].filter((g) => g[1]),
   }
 }
+
+export const sumOf = sum
+// evp 3767 finds EVP-3767
+export const squash = (t) => String(t || '').toLowerCase().replace(/[\s-]+/g, '')
+export const cost = (n) => (n == null ? 'Pending' : rs(n))

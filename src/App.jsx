@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChartColumn, ClipboardList, LogOut, Plus, Settings2 } from 'lucide-react'
+import { ChartColumn, Banknote, ClipboardList, LogOut, Plus, Settings2 } from 'lucide-react'
 import { api, isLocal } from './api'
 import { backupFile, markBackup } from './local'
 import { can, config, localDate, niceDate, ROLES } from './model'
@@ -7,6 +7,7 @@ import { Login, NewPassword } from './Login.jsx'
 import Month from './Month.jsx'
 import List from './List.jsx'
 import Incident from './Incident.jsx'
+import Money from './Money.jsx'
 import Setup from './Setup.jsx'
 
 export function Name({ small }) {
@@ -32,7 +33,7 @@ export default function App() {
   const out = async () => { await api.signOut(); setUser(null); setData(null); setDirty(false); setAsk(null); setView({ page: 'month' }) }
   if (!user.active) return <main className="gate"><div className="card"><Name /><h1>Your login is not switched on yet</h1><p>Ask the admin to give {user.email} a role.</p><button className="btn" onClick={out}>Sign out</button></div></main>
 
-  const tabs = [['month', 'Month', ChartColumn], ['list', 'Incidents', ClipboardList], ...(can.admin(user) ? [['setup', 'Setup', Settings2]] : [])]
+  const tabs = [['month', 'Month', ChartColumn], ['list', 'Incidents', ClipboardList], ['money', 'Recoveries', Banknote], ...(can.admin(user) ? [['setup', 'Setup', Settings2]] : [])]
   const backup = async () => { // the file is the only copy outside this browser
     try { const url = URL.createObjectURL(await backupFile()), a = document.createElement('a'); a.href = url; a.download = `incident-desk-backup-${localDate()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); await markBackup(); await load(); setNote('Backup downloaded. Keep the file somewhere safe.') } catch (e) { setError('The backup could not be made: ' + e.message) }
   }
@@ -55,6 +56,7 @@ export default function App() {
         {!data ? !error && <p className="wait">Loading incidents…</p>
           : view.page === 'month' ? <Month {...common} />
           : view.page === 'list' ? <List key={JSON.stringify(view)} {...common} start={view} />
+          : view.page === 'money' ? <Money {...common} />
           : view.page === 'setup' && can.admin(user) ? <Setup {...common} reload={load} backup={backup} />
           : <Incident key={view.id || 'new' + (view.date || '')} {...common} id={view.id} date={view.date} saved={saved} setDirty={setDirty} />}
       </main>
